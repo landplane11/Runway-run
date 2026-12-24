@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#071522">
+<title>Runway Rush — Landing Challenge</title>
+<style>
+:root{color-scheme:dark;--cyan:#59e2ff;--lime:#b7ff72;--panel:rgba(7,19,31,.82)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071522;font-family:Inter,system-ui,Arial;color:#f4fbff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+.hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-top:12px}
+.brand,.stat,.panel{background:var(--panel);border:1px solid #ffffff20;backdrop-filter:blur(12px);border-radius:15px;box-shadow:0 8px 28px #0004}
+.brand{padding:9px 12px;font-weight:900;letter-spacing:.09em;font-size:13px}.brand span{color:var(--cyan)}
+.stats{display:flex;gap:7px}.stat{padding:8px 10px;min-width:72px;text-align:center}.stat small{display:block;color:#9db7c9;font-size:9px;letter-spacing:.12em}.stat b{font-size:17px;font-variant-numeric:tabular-nums}
+.airport{position:absolute;top:83px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:90%;text-shadow:0 2px 8px #000}.airport strong{font-size:15px;letter-spacing:.12em}.airport div{font-size:10px;color:#c7dce8;margin-top:3px}
+.bottom{position:absolute;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;gap:12px}
+.controls{display:flex;gap:10px;pointer-events:auto}.control{width:66px;height:66px;border-radius:19px;border:1px solid #ffffff45;background:rgba(10,29,45,.82);color:white;font-size:24px;font-weight:800;box-shadow:0 6px 18px #0005;touch-action:none}.control:active,.control.active{background:#12617a;border-color:var(--cyan);transform:scale(.97)}
+.rightcontrols{display:flex;flex-direction:column;gap:8px;pointer-events:auto}.rightcontrols button{width:74px;height:43px;border-radius:13px;border:1px solid #ffffff35;background:rgba(10,29,45,.86);color:white;font-weight:800;font-size:11px;letter-spacing:.06em;touch-action:none}.rightcontrols .throttle{border-color:#b7ff7280;color:var(--lime)}
+.hint{position:absolute;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;color:#d5e9f5;background:#071522a8;padding:7px 11px;border-radius:20px;white-space:nowrap;text-align:center}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(#061523bb,#061523dd);z-index:5}
+.card{width:min(430px,100%);padding:24px;border:1px solid #ffffff2b;border-radius:24px;background:linear-gradient(145deg,#102d42f5,#071522f7);box-shadow:0 20px 70px #0009;text-align:center}
+.eyebrow{font-size:10px;letter-spacing:.2em;color:var(--cyan);font-weight:900}.card h1{font-size:30px;line-height:1.05;margin:10px 0}.card p{font-size:13px;line-height:1.55;color:#bdd0dc}
+select{width:100%;padding:13px;background:#0b2030;color:white;border:1px solid #ffffff30;border-radius:12px;font-size:14px;margin:9px 0 13px}
+.primary{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(90deg,#46d9f5,#aaff75);color:#06202c;font-size:14px;font-weight:1000;letter-spacing:.08em}
+#result{display:none}.score{font-size:62px;font-weight:1000;color:var(--lime);line-height:1.1;margin:12px}.score small{font-size:18px;color:#d7e9f2}
+.breakdown{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.breakdown div{background:#ffffff0c;border:1px solid #ffffff16;border-radius:11px;padding:9px;font-size:11px;color:#b8cbd7}.breakdown b{display:block;color:white;font-size:17px;margin-top:3px}
+#admin{position:fixed;right:12px;top:80px;z-index:4;pointer-events:auto;opacity:.72}
+#admin summary{font-size:10px;background:#071522bd;border:1px solid #ffffff30;border-radius:9px;padding:7px 9px;cursor:pointer}
+#admin select{width:155px;font-size:11px;padding:7px;margin:4px 0}
+@media(max-height:650px){.control{width:56px;height:56px}.hint{bottom:83px}.airport{top:75px}.stat{padding:6px 8px}.stat b{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud" id="hud">
+ <div class="top">
+  <div class="brand">RUNWAY <span>RUSH</span></div>
+  <div class="stats">
+   <div class="stat"><small>ALTITUDE</small><b id="alt">1,200</b></div>
+   <div class="stat"><small>AIRSPEED</small><b id="spd">180</b></div>
+   <div class="stat"><small>SCORE</small><b id="liveScore">—</b></div>
+  </div>
+ </div>
+ <div class="airport"><strong id="airportName">DAILY LANDING CHALLENGE</strong><div>LINE UP WITH THE RUNWAY • LAND SMOOTHLY</div></div>
+ <div class="hint" id="hint">Hold ▲ to descend • ◀ ▶ to steer • THRUST to accelerate</div>
+ <div class="bottom">
+  <div class="controls">
+   <button class="control" data-hold="left" aria-label="Steer left">◀</button>
+   <button class="control" data-hold="down" aria-label="Descend">▼</button>
+   <button class="control" data-hold="up" aria-label="Climb">▲</button>
+   <button class="control" data-hold="right" aria-label="Steer right">▶</button>
+  </div>
+  <div class="rightcontrols">
+   <button class="throttle" data-hold="thrust">THRUST +</button>
+   <button data-hold="brake">AIR BRAKE</button>
+  </div>
+ </div>
+</div>
+<details id="admin">
+ <summary>ADMIN · airport preview</summary>
+ <select id="airportSelect">
+  <option value="Dubai International · OMDB">Dubai International · OMDB</option>
+  <option value="Jinnah International · OPKC">Jinnah International · OPKC</option>
+  <option value="Heathrow · EGLL">Heathrow · EGLL</option>
+  <option value="John F. Kennedy · KJFK">John F. Kennedy · KJFK</option>
+  <option value="Changi · WSSS">Changi · WSSS</option>
+  <option value="Istanbul Airport · LTFM">Istanbul Airport · LTFM</option>
+ </select>
+</details>
+<div class="overlay" id="start">
+ <div class="card">
+  <div class="eyebrow">THE DAILY LANDING CHALLENGE</div>
+  <h1>Can you stick<br>the landing?</h1>
+  <p>Fly the approach, line up with the runway and touch down smoothly. Your landing is scored out of 1,000.</p>
+  <select id="startAirport">
+   <option>Dubai International · OMDB</option><option>Jinnah International · OPKC</option><option>Heathrow · EGLL</option><option>John F. Kennedy · KJFK</option><option>Changi · WSSS</option><option>Istanbul Airport · LTFM</option>
+  </select>
+  <button class="primary" id="startBtn">START LANDING</button>
+  <p style="font-size:10px;margin-bottom:0">Mobile prototype · Best played in landscape</p>
+ </div>
+</div>
+<div class="overlay" id="result">
+ <div class="card">
+  <div class="eyebrow">LANDING COMPLETE</div><h1 id="resultTitle">Touchdown!</h1>
+  <div class="score"><span id="finalScore">0</span><small> / 1000</small></div>
+  <div id="rating" style="font-weight:900;color:var(--lime)">NICE LANDING</div>
+  <div class="breakdown">
+   <div>Runway alignment<b id="alignScore">0</b></div><div>Touchdown smoothness<b id="smoothScore">0</b></div>
+   <div>Landing zone<b id="zoneScore">0</b></div><div>Approach control<b id="controlScore">0</b></div>
+  </div>
+  <button class="primary" id="again">FLY AGAIN</button>
+ </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9e6);scene.fog=new THREE.Fog(0x91c9e6,500,2300);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,4000);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f7ff,0x66815d,2.0));
+const sun=new THREE.DirectionalLight(0xffffff,2.3);sun.position.set(-250,500,200);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=mat(0x548b55),asphalt=mat(0x303b46),white=mat(0xf4f3e9),yellow=mat(0xffd45a),blue=mat(0x1e526c),planeMat=mat(0xe9f2f7,.42),dark=mat(0x263b4a);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-3;ground.receiveShadow=true;scene.add(ground);
+const runway=new THREE.Mesh(new THREE.BoxGeometry(100,1,1500),asphalt);runway.position.set(0,-2.35,-650);runway.receiveShadow=true;scene.add(runway);
+function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+for(let z=-1380;z<100;z+=100){box(3,.25,42,white,0,-1.7,z);box(1,.25,42,white,-42,-1.7,z);box(1,.25,42,white,42,-1.7,z)}
+for(let z=-1400;z<-80;z+=90){box(1,.3,26,yellow,-13,-1.65,z);box(1,.3,26,yellow,13,-1.65,z)}
+// runway threshold piano keys
+for(let i=-4;i<=4;i++){box(3,.3,24,white,i*8,-1.65,-1390);box(3,.3,24,white,i*8,-1.65,90)}
+// simple terminal and hangars off the runway
+for(let i=0;i<9;i++){let x=(i%3)*150-500,z=-500-Math.floor(i/3)*250;box(90,24,65,mat(i%2?0x9aaeb6:0xc5c9c5),x,9,z);box(94,3,69,blue,x,22,z)}
+// distant low hills/buildings
+for(let i=0;i<80;i++){let x=(Math.random()-.5)*1800,z=-1800-Math.random()*1000,h=15+Math.random()*90;box(35+Math.random()*70,h,35+Math.random()*70,mat(0x78958d),x,h/2-3,z)}
+// aircraft
+const plane=new THREE.Group();scene.add(plane);
+const fus= new THREE.Mesh(new THREE.CylinderGeometry(2.5,3.2,27,12),planeMat);fus.rotation.x=Math.PI/2;plane.add(fus);
+const nose=new THREE.Mesh(new THREE.ConeGeometry(2.5,8,12),planeMat);nose.rotation.x=-Math.PI/2;nose.position.z=-17;plane.add(nose);
+const tail=new THREE.Mesh(new THREE.BoxGeometry(15,1.1,5),planeMat);tail.position.set(0,1,10);plane.add(tail);
+const wing=new THREE.Mesh(new THREE.BoxGeometry(54,1.3,9),planeMat);wing.position.set(0,0,-1);plane.add(wing);
+const wing2=new THREE.Mesh(new THREE.BoxGeometry(18,1,5),planeMat);wing2.position.set(0,0,10);plane.add(wing2);
+for(const x of [-18,18]){let eng=new THREE.Mesh(new THREE.CylinderGeometry(2,2.4,9,12),dark);eng.rotation.x=Math.PI/2;eng.position.set(x,-2,-1);plane.add(eng)}
+// cockpit
+const cockpit=new THREE.Mesh(new THREE.SphereGeometry(3.2,12,8),blue);cockpit.scale.set(1,.6,1.5);cockpit.position.set(0,2,-8);plane.add(cockpit);
+plane.position.set(0,95,480);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(10,24),new THREE.MeshBasicMaterial({color:0x15251b,transparent:true,opacity:.25}));shadow.rotation.x=-Math.PI/2;shadow.position.set(0,-1.8,0);scene.add(shadow);
+let active=false,ended=false,alt=1200,speed=180,x=0,z=480,pitch=0,roll=0,throttle=0,airbrake=0,elapsed=0,initial={};const held={};
+const $=id=>document.getElementById(id);
+function setAirport(v){$('airportName').textContent=v.toUpperCase();$('startAirport').value=v}
+$('airportSelect').addEventListener('change',e=>setAirport(e.target.value));
+$('startAirport').addEventListener('change',e=>{$('airportSelect').value=e.target.value;setAirport(e.target.value)});
+function reset(){active=true;ended=false;alt=1200;speed=180;x=0;z=480;pitch=0;roll=0;throttle=0;airbrake=0;elapsed=0;plane.position.set(0,95,480);plane.rotation.set(0,0,0);$('start').style.display='none';$('result').style.display='none';$('hint').textContent='Hold ▼ to descend • ◀ ▶ to steer • THRUST to accelerate';}
+$('startBtn').onclick=reset;$('again').onclick=reset;
+document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add('active')},off=e=>{e.preventDefault();held[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
+function scoreLanding(){let align=Math.max(0,300-Math.abs(x)*2.6),smooth=Math.max(0,300-Math.abs(speed-135)*2.4-Math.abs(alt-0)*1.5),zone=Math.max(0,200-Math.abs(z+1250)*.22),control=Math.max(0,200-Math.abs(roll)*100-Math.abs(pitch)*70);let total=Math.round(align+smooth+zone+control);return {align:Math.round(align),smooth:Math.round(smooth),zone:Math.round(zone),control:Math.round(control),total}}
+function finish(){active=false;ended=true;let s=scoreLanding();$('finalScore').textContent=s.total;$('alignScore').textContent=s.align+'/300';$('smoothScore').textContent=s.smooth+'/300';$('zoneScore').textContent=s.zone+'/200';$('controlScore').textContent=s.control+'/200';$('rating').textContent=s.total>=900?'PERFECT APPROACH':s.total>=750?'GREAT LANDING':s.total>=550?'SAFE TOUCHDOWN':'KEEP PRACTISING';$('resultTitle').textContent=Math.abs(x)>55?'RUNWAY MISSED':'TOUCHDOWN!';$('result').style.display='flex'}
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);
+if(active){elapsed+=dt;let steer=(held.right?1:0)-(held.left?1:0),vertical=(held.down?1:0)-(held.up?1:0);throttle=held.thrust?1:0;airbrake=held.brake?1:0;
+speed=THREE.MathUtils.clamp(speed+(throttle?23:-3)*dt-airbrake*38*dt,80,260);
+roll=THREE.MathUtils.damp(roll,steer*.42,2.4,dt);pitch=THREE.MathUtils.damp(pitch,vertical*.17,2.0,dt);
+x+=steer*(speed/180)*27*dt;alt+=(-vertical*48+(speed-150)*.025)*dt;alt=Math.max(0,alt);z-=speed*.31*dt;
+plane.position.set(x,alt*.08,z);plane.rotation.set(pitch,0,-roll);plane.rotation.y=-steer*.09;
+if(alt<2&&z<-1050){finish()}
+if(z<-1510||x>180||x<-180){finish()}
+$('alt').textContent=Math.round(alt).toLocaleString();$('spd').textContent=Math.round(speed);$('liveScore').textContent=Math.max(0,Math.round(1000-Math.abs(x)*2-Math.abs(speed-140)*1.5));
+}
+const target=new THREE.Vector3(plane.position.x,plane.position.y+15,plane.position.z+48);camera.position.lerp(new THREE.Vector3(plane.position.x,plane.position.y+35,plane.position.z+95),.07);camera.lookAt(plane.position.x,plane.position.y,plane.position.z-70);shadow.position.set(x,-1.8,z-8);shadow.scale.setScalar(1+alt*.002);renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
